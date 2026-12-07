@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>igit Suite v5 私有仓库</title>
+<style>
+body { font: 16px system-ui,sans-serif; margin: 3rem auto; padding: 0 1.25rem; max-width: 56rem; color: #172130; }
+form, label { display: grid; gap: .6rem; } form { gap: 1rem; } input,button { font: inherit; padding: .45rem; } 
+.actions { display: flex; gap: .75rem; flex-wrap: wrap; } pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f3f5f8; padding: 1rem; }
+#files { display: grid; justify-items: start; gap: .4rem; margin: 1rem 0; } #files button { text-align: left; }
+</style>
+<h1>Suite v5 私有仓库</h1>
+<p id="directory"></p>
+<form>
+<label>仓库 ID<input name="repository" required pattern="0x[0-9a-f]{64}"></label>
+<label>本地读取密钥<input name="key" type="file" accept="application/json"></label>
+<div class="actions"><button type="submit" value="register" formnovalidate>生成并登记读取密钥</button><button type="submit" value="read">用钱包签名读取</button></div>
+</form>
+<p id="status" role="status"></p><p id="repository"></p><nav id="files" aria-label="仓库文件"></nav><pre id="content" hidden></pre>
+<script type="application/json" id="suite-v5-profile">{"version":5,"chainId":1439,"directory":"0x227b8a511660244a63a896026644397c081ed26f","rpc":"https://k8s.testnet.json-rpc.injective.network","origin":"https://dale-bosnia-proxy-journal.trycloudflare.com","webOrigin":"https://suite-v5.igit.xyz","objectOrigin":"https://c16ace0c8f537ac932c0c0507bd90457.r2.cloudflarestorage.com"}</script><script type="module" src="./mode1.mjs"></script></html>
+
