@@ -1,0 +1,57 @@
+Bundled license information:
+
+ieee754/index.js:
+  /*! ieee754. BSD-3-Clause License. Feross Aboukhadijeh <https://feross.org/opensource> */
+
+buffer/index.js:
+  /*!
+   * The buffer module from node.js, for the browser.
+   *
+   * @author   Feross Aboukhadijeh <https://feross.org>
+   * @license  MIT
+   */
+
+@iden3/js-crypto/dist/browser/esm/index.js:
+  /*! Bundled license information:
+
+  @noble/hashes/utils.js:
+    (*! noble-hashes - MIT License (c) 2022 Paul Miller (paulmillr.com) *)
+  */
+
+@zk-kit/utils/dist/lib.esm/type-checks.js:
+@zk-kit/utils/dist/lib.esm/error-handlers.js:
+@zk-kit/utils/dist/lib.esm/conversions.js:
+@zk-kit/utils/dist/lib.esm/scalar.js:
+@zk-kit/utils/dist/lib.esm/f1-field.js:
+@zk-kit/utils/dist/index.browser.js:
+  /**
+   * @module @zk-kit/utils
+   * @version 1.2.1
+   * @file Essential zero-knowledge utility library for JavaScript developers.
+   * @copyright Ethereum Foundation 2024
+   * @license MIT
+   * @see [Github]{@link https://github.com/privacy-scaling-explorations/zk-kit/tree/main/packages/utils}
+  */
+
+@zk-kit/baby-jubjub/dist/index.js:
+  /**
+   * @module @zk-kit/baby-jubjub
+   * @version 1.0.3
+   * @file A JavaScript library for adding points to the curve.
+   * @copyright Ethereum Foundation 2024
+   * @license MIT
+   * @see [Github]{@link https://github.com/privacy-scaling-explorations/zk-kit/tree/main/packages/baby-jubjub}
+  */
+
+@zk-kit/eddsa-poseidon/dist/index.js:
+  /**
+   * @module @zk-kit/eddsa-poseidon
+   * @version 1.1.0
+   * @file A JavaScript EdDSA library for secure signing and verification using Poseidon the Baby Jubjub elliptic curve.
+   * @copyright Ethereum Foundation 2024
+   * @license MIT
+   * @see [Github]{@link https://github.com/privacy-scaling-explorations/zk-kit/tree/main/packages/eddsa-poseidon}
+  */
+
+snarkjs/build/browser.esm.js:
+  /*! noble-hashes - MIT License (c) 2022 Paul Miller (paulmillr.com) */
