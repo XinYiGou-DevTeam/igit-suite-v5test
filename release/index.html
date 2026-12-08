@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>igit · Suite v5 固定 Release</title>
+  <style>
+    :root { font-family: Inter, system-ui, sans-serif; color: #18212f; background: #f4f6f8; }
+    main { max-width: 46rem; margin: 7vh auto; padding: 1.25rem; }
+    header { margin: 0 0 1.5rem; font-size: 1.1rem; font-weight: 700; }
+    section { margin: 1rem 0; padding: 1.4rem; border: 1px solid #d9e0e8; border-radius: 12px; background: white; }
+    h1 { margin: 0 0 .6rem; font-size: 1.55rem; }
+    h2 { margin-top: 0; font-size: 1.15rem; }
+    p { line-height: 1.6; }
+    label { display: grid; gap: .45rem; margin: 1rem 0; }
+    input, button { max-width: 100%; padding: .65rem; font: inherit; }
+    input[type="text"] { box-sizing: border-box; width: 100%; }
+    button { margin: .25rem .35rem .25rem 0; border: 1px solid #164e63; border-radius: 6px; background: #164e63; color: white; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: default; }
+    a { color: #155e75; }
+    .mono, pre { font-family: ui-monospace, monospace; font-size: .82rem; overflow-wrap: anywhere; }
+    pre { white-space: pre-wrap; }
+    #status { min-height: 3rem; }
+    #release-data { border-top: 1px solid #e4e9ef; margin-top: 1rem; padding-top: .7rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>igit · Suite v5</header>
+    <section>
+      <h1 id="title">固定 Release</h1>
+      <p id="description"></p>
+      <p id="price"></p>
+      <p>钱包签名用于绑定订单和验款请求。实际付款需在 CypherOS 测试网单独提交。</p>
+      <button type="button" id="generate" disabled>生成并下载读取密钥</button>
+      <label for="key-file">读取密钥文件</label>
+      <input id="key-file" type="file" accept=".json,application/json">
+      <div>
+        <button type="button" id="order" disabled>签名创建或找回订单</button>
+      </div>
+      <div id="payment-details" hidden>
+        <p><a href="https://testnet.cypheros.injective.tech/" target="_blank" rel="noopener noreferrer">打开 CypherOS 测试网</a>，按订单信息私密转账，再粘贴交易哈希。</p>
+        <p class="mono" id="recipient"></p>
+        <p class="mono" id="order-id"></p>
+        <label for="transaction">CypherOS 交易哈希<input id="transaction" type="text" inputmode="text" autocomplete="off" spellcheck="false"></label>
+        <button type="button" id="settle" disabled>核验付款并交付信封</button>
+      </div>
+      <div id="release-data" hidden>
+        <button type="button" id="read" disabled>签名读取并下载 Release</button>
+        <a id="download-release" download hidden>下载已验证的 Release</a>
+      </div>
+      <pre id="status" role="status" aria-live="polite"></pre>
+    </section>
+  </main>
+  <script id="suite-v5-bootstrap" type="application/json">{"profile":{"version":5,"origin":"https://hundred-desktops-alphabetical-accommodate.trycloudflare.com","webOrigin":"https://suite-v5.igit.xyz","chainId":1439,"directory":"0x227b8a511660244a63a896026644397c081ed26f","publisher":"0xccd109856ce46ca86761042f084b3f69a87dad73","objectOrigin":"https://c16ace0c8f537ac932c0c0507bd90457.r2.cloudflarestorage.com","cypherosTestnet":true},"release":{"kind":"fixed-release","resource":"15f7f686a4b3452e1706d13a3e8a101c","digest":"425547dd0aa5718d12be47924a7059a070ea518e287975fdf91a43cd7cbbe9c1","title":"igit-suite-v5test 固定 Release","description":"源码快照 · e1dd6cd343772ad25fc46451c17ee892283c674a","filename":"igit-suite-v5test-e1dd6cd.tar","manifest":{"sha256":"425547dd0aa5718d12be47924a7059a070ea518e287975fdf91a43cd7cbbe9c1","size":332},"signature":"0x981336c8353e9ff4fb8af80872dcf46928ce2c54cc5d7745ba6d7c6cc2e51dc22cd9a440f83bb5778264bf171d2a14399e3ddcdbf74fe4b3c4c24827584c36d61c","currency":"WINJ","network":"1439","pool":"0xf20176d743ea59b550219c4221a23820d3508297","asset":"0x0000000088827d2d103ee2d9a6b781773ae03ffb","assetDecimals":18,"poolDecimals":4,"amount":"2000000000000000"}}</script>
+  <script type="module" src="./main.mjs"></script>
+</body>
+</html>
