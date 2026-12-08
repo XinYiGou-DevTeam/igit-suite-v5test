@@ -8,6 +8,7 @@ import { createPublicClient, defineChain, encodeAbiParameters, encodeFunctionDat
 import { cypherosTestnet, paymentAsset } from './cypheros.mjs';
 import { decode, encode, hash } from './reader.mjs';
 import { proofFiles } from './release-proof-artifacts.mjs';
+import { ReleaseIssue, releaseStep } from './release-errors.mjs';
 
 const indexer = 'https://testnet.cypheros.injective.tech';
 const chain = defineChain({ id: 1439, name: 'Injective EVM Testnet', nativeCurrency: {
@@ -57,7 +58,7 @@ async function indexRequest(path, options = {}) {
   const response = await fetch(indexer + '/v1/' + path, {
     cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(20_000), ...options,
   });
-  if (!response.ok) throw new Error('CypherOS 暂时无法处理请求，请稍后重试。');
+  if (!response.ok) throw Object.assign(new Error('CypherOS request failed'), { status: response.status });
   return response.json();
 }
 
@@ -67,7 +68,7 @@ async function* indexPages(pool, kind, from = 0) {
   for (let page = 0; page < 100; page++) {
     const params = new URLSearchParams({ contract: getAddress(pool), limit: '1000',
       after_block: cursor[0], after_log: cursor[1], ['after_' + (position === 'o' ? 'output' : 'input')]: cursor[2] });
-    const rows = (await indexRequest(kind + '?' + params))[key];
+    const rows = (await releaseStep('POOL-INDEX', () => indexRequest(kind + '?' + params)))[key];
     if (!Array.isArray(rows) || rows.length > 1000) throw new Error('CypherOS 索引响应无效。');
     yield rows;
     if (rows.length < 1000) return;
@@ -139,8 +140,8 @@ export async function scanPool(pool, key, check = () => {}) {
     }
   }
   const root = await tree.root();
-  if (root.bigInt() !== await client.readContract({ address: target, abi, functionName: 'getRoot' })) {
-    throw new Error('CypherOS 索引正在同步，请稍后重试。');
+  if (root.bigInt() !== await releaseStep('POOL-RPC', () => client.readContract({ address: target, abi, functionName: 'getRoot' }))) {
+    throw new ReleaseIssue('POOL-INDEX-ROOT', 'CypherOS 索引还未追上链上状态。请稍后继续原订单。');
   }
   if (!notes.length) return { tree, root, notes };
   const spent = new Set();
@@ -159,16 +160,20 @@ function makeNote(value, point) {
 
 async function prove(circuit, input, update) {
   update('正在生成 CypherOS 零知识证明…');
-  const [wasm, zkey] = await Promise.all(proofFiles[circuit].map(async ([name, length, digest]) => {
+  const [wasm, zkey] = await releaseStep('PROOF-ARTIFACTS', () => Promise.all(proofFiles[circuit].map(async ([name, length, digest]) => {
     const response = await fetch(new URL('./proof/' + name, document.baseURI), {
       credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(90_000),
     });
-    if (!response.ok) throw new Error('无法加载 CypherOS 证明文件。');
+    if (!response.ok) throw Object.assign(new Error('Proof download failed'), { status: response.status });
     const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.length !== length || await hash(bytes) !== digest) throw new Error('CypherOS 证明文件校验失败。');
+    if (bytes.length !== length || await hash(bytes) !== digest) {
+      throw new ReleaseIssue('PROOF-ARTIFACTS-INTEGRITY', 'CypherOS 证明文件校验失败。请刷新页面，载入原读取密钥后继续。');
+    }
     return bytes;
-  }));
-  const { proof, publicSignals } = await groth16.fullProve(input, wasm, zkey, undefined, undefined, { singleThread: true });
+  })));
+  const stage = circuit === 'deposit' ? 'DEPOSIT-PROOF' : 'TRANSFER-PROOF';
+  const { proof, publicSignals } = await releaseStep(stage, () =>
+    groth16.fullProve(input, wasm, zkey, undefined, undefined, { singleThread: true }));
   const [a, b, c] = [proof.pi_a, proof.pi_b, proof.pi_c];
   const points = [a.slice(0, 2).map(BigInt), b.slice(0, 2).map(row => row.slice().reverse().map(BigInt)), c.slice(0, 2).map(BigInt)];
   return { points, signals: publicSignals.map(BigInt) };
@@ -203,13 +208,21 @@ export async function preparePayment(order, key, pool, update) {
   const proof = encodeAbiParameters([uint, uint, { type: 'uint256[2]' }, { type: 'uint256[]' }, proofType],
     [root.bigInt(), nonce, signals.slice(0, 2), signals.slice(2, 10), points]);
   const commitments = outputs.map(note => note.commitment);
-  const { submitter, funded, evm_chain_id: chainId } = await indexRequest('relayer');
-  if (!funded || chainId !== chain.id) throw new Error('CypherOS 测试网中继暂不可用。');
-  await client.simulateContract({
+  const submitter = await relayerStatus();
+  update('正在链上预检 CypherOS 私密付款…');
+  await releaseStep('TRANSFER-RPC', () => client.simulateContract({
     address: order.pool, account: getAddress(submitter), abi, functionName: 'transfer',
     args: [nullifiers, commitments, proof, '0x'],
-  });
+  }));
   return { contract: getAddress(order.pool), nullifiers: nullifiers.map(String), outputs: commitments.map(String), proof, data: '0x' };
+}
+
+export async function relayerStatus() {
+  const { submitter, funded, evm_chain_id: chainId } = await releaseStep('RELAYER-STATUS', () => indexRequest('relayer'));
+  if (!funded || chainId !== chain.id || !/^0x[0-9a-f]{40}$/i.test(submitter ?? '')) {
+    throw new ReleaseIssue('RELAYER-STATUS-UNAVAILABLE', 'CypherOS 测试网中继暂不可用。请稍后继续原订单。');
+  }
+  return getAddress(submitter.toLowerCase());
 }
 
 export async function submitPayment(payload) {
@@ -221,14 +234,16 @@ export async function submitPayment(payload) {
     json({ sub: packedAddress(key.publicKey), aud: 'zeto-indexer.cypheros.testnet', iat,
       exp: iat + 300, jti: toHex(random(16)).slice(2), scope: 'relayer:submit' });
   const digest = asBigInt(new Uint8Array(await crypto.subtle.digest('SHA-256', utf8.encode(token)))) % r;
-  const response = await indexRequest('relayer/transfers', {
+  const response = await releaseStep('RELAYER-SUBMIT', () => indexRequest('relayer/transfers', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json',
       Authorization: 'Bearer ' + token + '.' + encode(packSignature(key.signMessage(digest))) },
     body: JSON.stringify(payload),
-  });
+  }));
   const transaction = response.tx_hash ?? response.txHash;
-  if (!/^0x[0-9a-f]{64}$/.test(transaction ?? '')) throw new Error('正在等待 CypherOS 中继回执。');
+  if (!/^0x[0-9a-f]{64}$/.test(transaction ?? '')) {
+    throw new ReleaseIssue('RELAYER-SUBMIT-PENDING', '正在等待 CypherOS 中继回执。请继续原订单查询这笔付款。');
+  }
   return transaction;
 }
 
@@ -251,50 +266,52 @@ export async function prepareDeposit(key, amount, update) {
 
 export async function fundingStep(order, wallet, amount) {
   const { asset, pool, currency } = paymentAsset(order);
-  const balance = await client.readContract({ address: asset, abi, functionName: 'balanceOf', args: [wallet.address] });
+  const balance = await releaseStep('FUNDING-RPC', () =>
+    client.readContract({ address: asset, abi, functionName: 'balanceOf', args: [wallet.address] }));
   if (balance < amount) {
     if (currency !== 'WINJ') throw new Error('测试网钱包的付款代币余额不足。');
     return { address: asset, functionName: 'deposit', args: [], value: amount - balance };
   }
-  const allowance = await client.readContract({ address: asset, abi, functionName: 'allowance', args: [wallet.address, pool] });
+  const allowance = await releaseStep('FUNDING-RPC', () =>
+    client.readContract({ address: asset, abi, functionName: 'allowance', args: [wallet.address, pool] }));
   if (allowance < amount) return { address: asset, functionName: 'approve', args: [pool, amount] };
 }
 
 export async function sendFunding(wallet, tx, check, beforeSend = () => {}) {
   const { address, functionName, args, value } = tx;
   const data = encodeFunctionData({ abi, functionName, args });
-  const [gas, price] = await Promise.all([
+  const [gas, price] = await releaseStep('FUNDING-RPC', () => Promise.all([
     client.estimateGas({ account: wallet.address, to: address, data, value }),
     client.getGasPrice(),
-  ]);
+  ]));
   await wallet.verifyAccount();
   check();
   await beforeSend();
   check();
-  const transaction = await globalThis.ethereum.request({ method: 'eth_sendTransaction', params: [{
+  const transaction = await releaseStep('WALLET-FUNDING', () => globalThis.ethereum.request({ method: 'eth_sendTransaction', params: [{
     from: wallet.address, to: address, data, value: toHex(value ?? 0n), gas: toHex(gas * 12n / 10n),
     gasPrice: toHex(price > 160000000n ? price : 160000000n), type: '0x0', chainId: '0x59f',
-  }] });
+  }] }));
   if (!/^0x[0-9a-f]{64}$/.test(transaction ?? '')) throw new Error('钱包尚未返回交易哈希。');
   return transaction;
 }
 
-export const getPaymentBlock = async () => Number(await client.getBlockNumber());
+export const getPaymentBlock = async () => Number(await releaseStep('CHAIN-CONFIRM', () => client.getBlockNumber()));
 
 export async function confirmPayment(transaction, check) {
-  const receipt = await client.waitForTransactionReceipt({
+  const receipt = await releaseStep('CHAIN-CONFIRM', () => client.waitForTransactionReceipt({
     hash: transaction, timeout: 75_000, checkReplacement: false,
-  });
+  }));
   if (receipt.status !== 'success') return false;
   for (let i = 0; i < 20; i++) {
     check();
-    const { number } = await client.getBlock({ blockTag: 'finalized' });
+    const { number } = await releaseStep('CHAIN-CONFIRM', () => client.getBlock({ blockTag: 'finalized' }));
     if (number >= receipt.blockNumber) {
-      const block = await client.getBlock({ blockNumber: receipt.blockNumber });
+      const block = await releaseStep('CHAIN-CONFIRM', () => client.getBlock({ blockNumber: receipt.blockNumber }));
       if (block.hash === receipt.blockHash) return true;
-      throw new Error('交易区块已变化，请重新查询订单。');
+      throw new ReleaseIssue('CHAIN-CONFIRM-REORG', '交易区块已变化，请继续原订单重新查询。');
     }
     await pause(2500);
   }
-  throw new Error('交易正在等待最终确认。');
+  throw new ReleaseIssue('CHAIN-CONFIRM-PENDING', '交易正在等待最终确认。请稍后继续原订单查询。');
 }
